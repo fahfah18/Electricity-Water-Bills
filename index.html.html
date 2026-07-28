@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>حاسبة فواتير الكهرباء والماء</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4f8; color: #1a1a2e; min-height: 100vh; }
+
+.header { background: linear-gradient(135deg, #1F3864, #2E75B6); color: white; padding: 20px 24px; }
+.header h1 { font-size: 20px; font-weight: 600; }
+.header p { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+.sync-status { font-size: 11px; margin-top: 6px; opacity: 0.85; display:flex; align-items:center; gap:6px; }
+.dot { width:8px; height:8px; border-radius:50%; background:#4ade80; display:inline-block; }
+.dot.offline { background:#f87171; }
+.dot.syncing { background:#facc15; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.container { max-width: 960px; margin: 0 auto; padding: 20px 16px; }
+
+.tab-bar { display: flex; gap: 4px; background: white; border-radius: 12px; padding: 6px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.tab { flex: 1; padding: 10px; text-align: center; font-size: 14px; font-weight: 500; border-radius: 8px; cursor: pointer; color: #666; border: none; background: transparent; transition: all 0.2s; }
+.tab.active { background: #1F3864; color: white; }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.card { background: white; border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.card-title { font-size: 12px; font-weight: 600; color: #2E75B6; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; border-bottom: 1px solid #e8f0fe; padding-bottom: 8px; }
+.card-title.water { color: #0e7490; border-bottom-color: #cffafe; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+
+label { font-size: 13px; color: #555; display: block; margin-bottom: 5px; font-weight: 500; }
+input[type=number], select { width: 100%; padding: 9px 12px; border: 1.5px solid #dce3ef; border-radius: 8px; font-size: 14px; font-family: inherit; direction: rtl; background: #fafbff; transition: border-color 0.2s; }
+input[type=number]:focus, select:focus { outline: none; border-color: #2E75B6; background: white; }
+input:disabled { background: #e8f0fe; color: #1F3864; font-weight: 600; cursor: not-allowed; }
+
+.apt-card { background: #f8faff; border: 1.5px solid #dce3ef; border-radius: 10px; padding: 14px; }
+.apt-card.water { background: #f0fdff; border-color: #a5f3fc; }
+.apt-title { font-size: 14px; font-weight: 600; color: #1F3864; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+.apt-icon { width: 28px; height: 28px; border-radius: 50%; background: #2E75B6; color: white; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink:0; }
+
+.metric { background: #f0f5ff; border-radius: 10px; padding: 12px 14px; text-align: center; }
+.metric.water { background: #ecfeff; }
+.metric-label { font-size: 11px; color: #666; margin-bottom: 4px; }
+.metric-value { font-size: 18px; font-weight: 700; color: #1F3864; }
+.metric-value.blue { color: #2E75B6; }
+.metric-value.teal { color: #0e7490; }
+
+.result-card { background: #f8faff; border: 1.5px solid #dce3ef; border-radius: 10px; padding: 14px; text-align: center; }
+.result-card.water { background: #f0fdff; border-color: #a5f3fc; }
+.result-apt { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.result-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+.result-row .lbl { color: #666; }
+.result-amount { font-size: 20px; font-weight: 700; margin-top: 8px; border-top: 1px solid #dce3ef; padding-top: 8px; }
+
+.btn-save { width: 100%; padding: 13px; font-size: 15px; font-weight: 600; background: #1F3864; color: white; border: none; border-radius: 10px; cursor: pointer; margin-top: 6px; transition: background 0.2s; }
+.btn-save:hover { background: #2E75B6; }
+.btn-export { padding: 9px 18px; font-size: 13px; background: white; border: 1.5px solid #dce3ef; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.2s; }
+.btn-export:hover { background: #f0f5ff; border-color: #2E75B6; }
+.btn-clear { padding: 9px 18px; font-size: 13px; background: white; border: 1.5px solid #ffd0cc; border-radius: 8px; cursor: pointer; font-family: inherit; color: #c00; font-weight: 500; }
+
+.toast { display: none; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; margin-bottom: 14px; }
+.toast.ok { display: block; background: #e6f4ea; color: #1e6e35; border: 1px solid #a8d5b5; }
+.toast.err { display: block; background: #fce8e6; color: #c62828; border: 1px solid #f5c6c2; }
+
+.auto-tag { font-size: 11px; color: #16a34a; font-weight: 600; margin-right: 4px; }
+.manual-tag { font-size: 11px; color: #d97706; font-weight: 600; margin-right: 4px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { font-size: 11px; font-weight: 600; color: #2E75B6; padding: 8px 8px; border-bottom: 2px solid #e8f0fe; text-align: center; background: #f0f5ff; }
+td { padding: 7px 8px; border-bottom: 1px solid #f0f0f0; text-align: center; }
+tr:hover td { background: #fafbff; }
+tr.total-row td { font-weight: 700; background: #e8f0fe; color: #1F3864; border-top: 2px solid #2E75B6; }
+.badge { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 99px; font-weight: 500; }
+.badge.saved { background: #e6f4ea; color: #1e6e35; }
+.badge.empty { background: #f5f5f5; color: #999; }
+
+.divider { height: 1px; background: #e8f0fe; margin: 16px 0; }
+.section-sep { display: flex; align-items: center; gap: 10px; margin: 20px 0 14px; }
+.section-sep span { font-size: 13px; font-weight: 600; color: #0e7490; white-space: nowrap; }
+.section-sep::before, .section-sep::after { content:''; flex:1; height:1px; background:#a5f3fc; }
+
+@media (max-width: 600px) {
+  .grid2, .grid4 { grid-template-columns: 1fr 1fr; }
+  .grid3 { grid-template-columns: 1fr; }
+  table { font-size: 11px; }
+  th, td { padding: 5px 4px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🏠 حاسبة فواتير الكهرباء والماء</h1>
+  <p>بيت مشترك • عداد كهرباء رئيسي • ٣ شقق كهرباء • ٤ شقق ماء</p>
+  <div class="sync-status">
+    <span class="dot" id="sync-dot"></span>
+    <span id="sync-label">جارٍ الاتصال...</span>
+  </div>
+</div>
+
+<div class="container">
+  <div id="toast" class="toast"></div>
+
+  <div class="tab-bar">
+    <button class="tab active" onclick="switchTab('input')">📋 إدخال الشهر</button>
+    <button class="tab" onclick="switchTab('history')">📅 سجل الكهرباء</button>
+    <button class="tab" onclick="switchTab('water')">💧 سجل الماء</button>
+  </div>
+
+  <!-- ══ INPUT PANEL ══ -->
+  <div id="panel-input" class="panel active">
+
+    <!-- Month selector -->
+    <div class="card">
+      <div class="card-title">اختر الشهر</div>
+      <div class="grid2">
+        <div>
+          <label>الشهر</label>
+          <select id="sel-month" onchange="onMonthChange()"></select>
+        </div>
+        <div id="month-status" style="display:flex;align-items:flex-end;padding-bottom:2px;">
+          <span style="font-size:12px;color:#888;">اختر الشهر لتحميل البيانات</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⚡ ELECTRICITY -->
+    <div class="card">
+      <div class="card-title">⚡ فاتورة الكهرباء</div>
+      <div class="grid2" style="margin-bottom:12px;">
+        <div>
+          <label>إجمالي الفاتورة (ريال)</label>
+          <input type="number" id="bill" placeholder="0.00" min="0" step="0.01" oninput="recalcElec()">
+        </div>
+        <div>
+          <label>رسوم مشتركة — اختياري (ريال)</label>
+          <input type="number" id="shared" placeholder="0.00" value="0" min="0" step="0.01" oninput="recalcElec()">
+        </div>
+      </div>
+      <div class="grid3" id="apt-inputs"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">⚡ ملخص الكهرباء</div>
+      <div class="grid4" id="summary-metrics" style="margin-bottom:14px;"></div>
+      <div class="grid3" id="apt-results"></div>
+    </div>
+
+    <!-- 💧 WATER -->
+    <div class="section-sep"><span>💧 فاتورة الماء</span></div>
+
+    <div class="card">
+      <div class="card-title water">💧 فاتورة الماء — نسب ثابتة</div>
+      <div style="margin-bottom:14px;">
+        <label>إجمالي فاتورة الماء (ريال)</label>
+        <input type="number" id="water-bill" placeholder="0.00" min="0" step="0.01" oninput="recalcWater()" style="max-width:260px;">
+      </div>
+      <div class="grid4" id="water-results"></div>
+    </div>
+
+    <button class="btn-save" onclick="saveMonth()">💾 حفظ بيانات الشهر</button>
+  </div>
+
+  <!-- ══ ELEC HISTORY ══ -->
+  <div id="panel-history" class="panel">
+    <div class="card">
+      <div class="card-title">إحصائيات الكهرباء</div>
+      <div class="grid4" id="elec-history-summary"></div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #f0f0f0;">
+        <span style="font-size:14px;font-weight:600;color:#1F3864;">يونيو 2026 — <span id="elec-end-month"></span></span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-export" onclick="exportElecCSV()">⬇ تصدير CSV</button>
+          <button class="btn-clear" onclick="clearAll()">🗑 مسح الكل</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr id="elec-history-header"></tr></thead>
+          <tbody id="elec-history-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ WATER HISTORY ══ -->
+  <div id="panel-water" class="panel">
+    <div class="card">
+      <div class="card-title water">إحصائيات الماء</div>
+      <div class="grid4" id="water-history-summary"></div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #f0f0f0;">
+        <span style="font-size:14px;font-weight:600;color:#0e7490;">يونيو 2026 — <span id="water-end-month"></span></span>
+        <button class="btn-export" onclick="exportWaterCSV()">⬇ تصدير CSV</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr id="water-history-header"></tr></thead>
+          <tbody id="water-history-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDAwEBu3ng4uRSJdebGvDqntch_qiv5byw",
+  authDomain: "bills-app-48740.firebaseapp.com",
+  projectId: "bills-app-48740",
+  storageBucket: "bills-app-48740.firebasestorage.app",
+  messagingSenderId: "235742681312",
+  appId: "1:235742681312:web:a3ad88826c3a93024d5885",
+  measurementId: "G-3VK06RRC7W"
+};
+
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const db = getFirestore(app);
+
+const MONTHS_AR = {1:'يناير',2:'فبراير',3:'مارس',4:'أبريل',5:'مايو',6:'يونيو',7:'يوليو',8:'أغسطس',9:'سبتمبر',10:'أكتوبر',11:'نوفمبر',12:'ديسمبر'};
+
+const ELEC_APTS = [
+  { name:'أبو سند',         color:'#1F3864' },
+  { name:'أبو عبدالرحمن',  color:'#2E75B6' },
+  { name:'أحمد الناير',    color:'#70AD47' },
+];
+
+const WATER_APTS = [
+  { name:'أبو معاذ',        color:'#0e7490', pct: 35 },
+  { name:'أبو عبدالرحمن',  color:'#0284c7', pct: 25 },
+  { name:'أحمد الناير',    color:'#16a34a', pct: 15 },
+  { name:'أبو سند',         color:'#7c3aed', pct: 25 },
+];
+
+const STORAGE_KEY = 'elec-water-records-v2';
+
+function genMonths() {
+  const list = [];
+  const endYear = new Date().getFullYear() + 2;
+  for (let y = 2026; y <= endYear; y++) {
+    const s = y === 2026 ? 6 : 1;
+    for (let m = s; m <= 12; m++) list.push(`${MONTHS_AR[m]} ${y}`);
+  }
+  return list;
+}
+const ALL_MONTHS = genMonths();
+let records = {};
+
+async function loadRecords() {
+  setSyncStatus('syncing');
+  try {
+    const docRef = doc(db, "bills", "data");
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      records = docSnap.data().records || {};
+      setSyncStatus('online');
+      onMonthChange();
+      renderAll();
+      return;
+    }
+  } catch(e) {
+    console.log(e);
+  }
+  
+  try {
+    const s = localStorage.getItem(STORAGE_KEY);
+    if (s) records = JSON.parse(s);
+  } catch(e) {}
+  setSyncStatus('offline');
+  onMonthChange();
+  renderAll();
+}
+
+async function saveRecords() {
+  setSyncStatus('syncing');
+  try {
+    const docRef = doc(db, "bills", "data");
+    await setDoc(docRef, { records });
+    setSyncStatus('online');
+  } catch(e) {
+    setSyncStatus('offline');
+  }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch(e) {}
+}
+
+function setSyncStatus(state) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'dot ' + (state === 'online' ? '' : state);
+  lbl.textContent = state === 'online' ? 'متصل — البيانات محفوظة على الإنترنت' :
+                    state === 'syncing' ? 'جارٍ المزامنة...' : 'غير متصل — البيانات محفوظة محلياً';
+}
+
+function buildMonthSelect() {
+  const sel = document.getElementById('sel-month');
+  ALL_MONTHS.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = m;
+    sel.appendChild(o);
+  });
+}
+
+window.switchTab = function(t) {
+  document.querySelectorAll('.tab').forEach((el,i) => el.classList.toggle('active', ['input','history','water'][i]===t));
+  ['input','history','water'].forEach(id => document.getElementById('panel-'+id).classList.toggle('active', id===t));
+  if (t === 'history') renderElecHistory();
+  if (t === 'water')   renderWaterHistory();
+}
+
+window.onMonthChange = function() {
+  const month = document.getElementById('sel-month').value;
+  buildAptInputs(month);
+  recalcWater();
+  const r = records[month];
+  if (r) {
+    if (r.elec) {
+      document.getElementById('bill').value   = r.elec.bill   || '';
+      document.getElementById('shared').value = r.elec.shared || 0;
+      (r.elec.currReadings || []).forEach((v,i) => {
+        const el = document.getElementById('curr'+i);
+        if (el) el.value = v || '';
+      });
+    }
+    if (r.water) {
+      document.getElementById('water-bill').value = r.water.bill || '';
+    }
+    document.getElementById('month-status').innerHTML =
+      `<span style="font-size:12px;color:#16a34a;font-weight:600;">✓ بيانات هذا الشهر محفوظة مسبقاً</span>`;
+  } else {
+    document.getElementById('bill').value = '';
+    document.getElementById('water-bill').value = '';
+    document.getElementById('month-status').innerHTML =
+      `<span style="font-size:12px;color:#888;">شهر جديد — لم يُحفظ بعد</span>`;
+  }
+  recalcElec();
+  recalcWater();
+}
+
+function getPrevReadings(month) {
+  const idx = ALL_MONTHS.indexOf(month);
+  if (idx <= 0) return [null, null, null];
+  const prev = ALL_MONTHS[idx - 1];
+  const r = records[prev];
+  if (!r || !r.elec || !r.elec.currReadings) return [null, null, null];
+  return r.elec.currReadings;
+}
+
+function buildAptInputs(month) {
+  const prevR = getPrevReadings(month);
+  const isFirst = ALL_MONTHS.indexOf(month) === 0;
+  document.getElementById('apt-inputs').innerHTML = ELEC_APTS.map((apt,i) => {
+    const pv = prevR[i];
+    const hasAuto = pv !== null;
+    const prevLabel = hasAuto
+      ? `<span class="auto-tag">← تلقائي</span>القراءة السابقة`
+      : `<span class="manual-tag">← أدخل يدوياً</span>القراءة السابقة`;
+    return `<div class="apt-card">
+      <div class="apt-title"><div class="apt-icon" style="background:${apt.color}">${i+1}</div>${apt.name}</div>
+      <label>${prevLabel}</label>
+      <input type="number" id="prev${i}" min="0" value="${hasAuto ? pv : ''}" placeholder="${hasAuto ? '' : '0'}" ${hasAuto ? 'disabled' : ''} style="margin-bottom:10px;" oninput="recalcElec()">
+      <label>القراءة الحالية</label>
+      <input type="number" id="curr${i}" placeholder="0" min="0" oninput="recalcElec()">
+    </div>`;
+  }).join('');
+}
+
+window.recalcElec = function() {
+  const bill   = parseFloat(document.getElementById('bill')?.value)   || 0;
+  const shared = parseFloat(document.getElementById('shared')?.value) || 0;
+  const total  = bill + shared;
+  const n = ELEC_APTS.length;
+  const cons = Array.from({length:n}, (_,i) => {
+    const c = parseFloat(document.getElementById('curr'+i)?.value) || 0;
+    const p = parseFloat(document.getElementById('prev'+i)?.value) || 0;
+    return Math.max(0, c - p);
+  });
+  const totalCons = cons.reduce((a,b)=>a+b,0);
+
+  document.getElementById('summary-metrics').innerHTML = [
+    ['إجمالي الفاتورة', bill.toFixed(2)+' ريال'],
+    ['رسوم مشتركة',     shared.toFixed(2)+' ريال'],
+    ['للتوزيع',         total.toFixed(2)+' ريال'],
+    ['مجموع الاستهلاك', totalCons.toFixed(0)+' ك.و.س'],
+  ].map(([l,v],i)=>`<div class="metric"><div class="metric-label">${l}</div><div class="metric-value ${i>0?'blue':''}">${v}</div></div>`).join('');
+
+  document.getElementById('apt-results').innerHTML = ELEC_APTS.map((apt,i)=>{
+    const pct = totalCons > 0 ? cons[i]/totalCons*100 : 0;
+    const amt = totalCons > 0 ? cons[i]/totalCons*total : 0;
+    return `<div class="result-card">
+      <div class="result-apt" style="color:${apt.color}">${apt.name}</div>
+      <div class="result-row"><span class="lbl">الاستهلاك</span><span>${cons[i].toFixed(0)} ك.و.س</span></div>
+      <div class="result-row"><span class="lbl">النسبة</span><span>${pct.toFixed(1)}%</span></div>
+      <div class="result-amount" style="color:${apt.color}">${amt.toFixed(2)} ريال</div>
+    </div>`;
+  }).join('');
+}
+
+window.recalcWater = function() {
+  const bill = parseFloat(document.getElementById('water-bill')?.value) || 0;
+  document.getElementById('water-results').innerHTML = WATER_APTS.map(apt=>{
+    const amt = bill * apt.pct / 100;
+    return `<div class="result-card water">
+      <div class="result-apt" style="color:${apt.color}">${apt.name}</div>
+      <div class="result-row"><span class="lbl">النسبة</span><span>${apt.pct}%</span></div>
+      <div class="result-amount" style="color:${apt.color}">${amt.toFixed(2)} ريال</div>
+    </div>`;
+  }).join('');
+}
+
+window.saveMonth = async function() {
+  const month = document.getElementById('sel-month').value;
+  const bill   = parseFloat(document.getElementById('bill').value)   || 0;
+  const shared = parseFloat(document.getElementById('shared').value) || 0;
+  const wBill  = parseFloat(document.getElementById('water-bill').value) || 0;
+
+  if (!bill && !wBill) { showToast('يرجى إدخال قيمة فاتورة الكهرباء أو الماء', false); return; }
+
+  const n = ELEC_APTS.length;
+  const currReadings = Array.from({length:n}, (_,i) => parseFloat(document.getElementById('curr'+i)?.value) || 0);
+  const prevReadings = Array.from({length:n}, (_,i) => parseFloat(document.getElementById('prev'+i)?.value) || 0);
+  const cons = currReadings.map((c,i) => Math.max(0, c - prevReadings[i]));
+  const totalCons = cons.reduce((a,b)=>a+b,0);
+  const total = bill + shared;
+  const amts  = cons.map(c => totalCons > 0 ? c/totalCons*total : 0);
+
+  const wAmts = WATER_APTS.map(a => wBill * a.pct / 100);
+
+  records[month] = {
+    elec: { bill, shared, cons, amts, totalCons, currReadings, prevReadings },
+    water: { bill: wBill, amts: wAmts }
+  };
+
+  document.getElementById('month-status').innerHTML =
+    `<span style="font-size:12px;color:#16a34a;font-weight:600;">✓ تم الحفظ — جارٍ المزامنة...</span>`;
+
+  await saveRecords();
+  showToast(`✅ تم حفظ بيانات ${month} بنجاح`);
+  document.getElementById('month-status').innerHTML =
+    `<span style="font-size:12px;color:#16a34a;font-weight:600;">✓ بيانات هذا الشهر محفوظة</span>`;
+}
+
+function showToast(msg, ok=true) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + (ok?'ok':'err');
+  clearTimeout(t._t);
+  t._t = setTimeout(()=>t.className='toast', 3500);
+}
+
+function renderAll() { renderElecHistory(); renderWaterHistory(); }
+
+function renderElecHistory() {
+  const hdr = document.getElementById('elec-history-header');
+  hdr.innerHTML = `<th>الشهر</th><th>الفاتورة</th>` +
+    ELEC_APTS.map(a=>`<th>${a.name}</th>`).join('') +
+    `<th>إجمالي الاستهلاك</th><th>الحالة</th>`;
+
+  const rows = ALL_MONTHS.map(m => {
+    const r = records[m]?.elec;
+    if (!r) return `<tr><td style="text-align:right;font-weight:500">${m}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="badge empty">لم يُحفظ</span></td></tr>`;
+    return `<tr>
+      <td style="text-align:right;font-weight:600">${m}</td>
+      <td>${r.bill.toFixed(2)}</td>
+      ${r.amts.map(a=>`<td>${a.toFixed(2)}</td>`).join('')}
+      <td>${r.totalCons.toFixed(0)}</td>
+      <td><span class="badge saved">✓ محفوظ</span></td>
+    </tr>`;
+  }).join('');
+
+  const tot = v => Object.values(records).reduce((s,r)=>s+(r.elec?.[v]||0),0);
+  const totAmts = ELEC_APTS.map((_,i)=>Object.values(records).reduce((s,r)=>s+(r.elec?.amts?.[i]||0),0));
+
+  document.getElementById('elec-history-body').innerHTML = rows +
+    `<tr class="total-row"><td>المجموع</td><td>${tot('bill').toFixed(2)}</td>` +
+    totAmts.map(a=>`<td>${a.toFixed(2)}</td>`).join('') +
+    `<td>${tot('totalCons').toFixed(0)}</td><td></td></tr>`;
+
+  const saved = Object.values(records).filter(r=>r.elec).length;
+  document.getElementById('elec-history-summary').innerHTML = [
+    ['أشهر محفوظة', `${saved}/${ALL_MONTHS.length}`],
+    ['إجمالي الفواتير', tot('bill').toFixed(2)+' ر'],
+    ...totAmts.map((a,i)=>[ELEC_APTS[i].name, a.toFixed(2)+' ر']),
+  ].map(([l,v])=>`<div class="metric"><div class="metric-label">${l}</div><div class="metric-value blue">${v}</div></div>`).join('');
+}
+
+function renderWaterHistory() {
+  const hdr = document.getElementById('water-history-header');
+  hdr.innerHTML = `<th>الشهر</th><th>الفاتورة</th>` +
+    WATER_APTS.map(a=>`<th>${a.name} (${a.pct}%)</th>`).join('') +
+    `<th>الحالة</th>`;
+
+  const rows = ALL_MONTHS.map(m => {
+    const r = records[m]?.water;
+    if (!r) return `<tr><td style="text-align:right;font-weight:500">${m}</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td><span class="badge empty">لم يُحفظ</span></td></tr>`;
+    return `<tr>
+      <td style="text-align:right;font-weight:600">${m}</td>
+      <td>${r.bill.toFixed(2)}</td>
+      ${r.amts.map(a=>`<td>${a.toFixed(2)}</td>`).join('')}
+      <td><span class="badge saved">✓ محفوظ</span></td>
+    </tr>`;
+  }).join('');
+
+  const totW = Object.values(records).reduce((s,r)=>s+(r.water?.bill||0),0);
+  const totWA = WATER_APTS.map((_,i)=>Object.values(records).reduce((s,r)=>s+(r.water?.amts?.[i]||0),0));
+
+  document.getElementById('water-history-body').innerHTML = rows +
+    `<tr class="total-row"><td>المجموع</td><td>${totW.toFixed(2)}</td>` +
+    totWA.map(a=>`<td>${a.toFixed(2)}</td>`).join('') +
+    `<td></td></tr>`;
+
+  const savedW = Object.values(records).filter(r=>r.water).length;
+  document.getElementById('water-history-summary').innerHTML = [
+    ['أشهر محفوظة', `${savedW}/${ALL_MONTHS.length}`],
+    ['إجمالي الفواتير', totW.toFixed(2)+' ر'],
+    ...totWA.map((a,i)=>[WATER_APTS[i].name, a.toFixed(2)+' ر']),
+  ].map(([l,v])=>`<div class="metric water"><div class="metric-label">${l}</div><div class="metric-value teal">${v}</div></div>`).join('');
+}
+
+window.exportElecCSV = function() {
+  const hdrs = ['الشهر','الفاتورة','رسوم مشتركة',...ELEC_APTS.map(a=>a.name),'مجموع الاستهلاك'];
+  const rows = ALL_MONTHS.map(m => {
+    const r = records[m]?.elec;
+    return r ? [m,r.bill,r.shared,...r.amts.map(a=>a.toFixed(2)),r.totalCons] : [m,...Array(hdrs.length-1).fill('')];
+  });
+  dlCSV([hdrs,...rows], 'كهرباء');
+}
+
+window.exportWaterCSV = function() {
+  const hdrs = ['الشهر','الفاتورة',...WATER_APTS.map(a=>`${a.name} (${a.pct}%)`)];
+  const rows = ALL_MONTHS.map(m => {
+    const r = records[m]?.water;
+    return r ? [m,r.bill,...r.amts.map(a=>a.toFixed(2))] : [m,...Array(hdrs.length-1).fill('')];
+  });
+  dlCSV([hdrs,...rows], 'ماء');
+}
+
+function dlCSV(rows, name) {
+  const csv = '\uFEFF' + rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download = `فاتورة_${name}_${new Date().getFullYear()}.csv`;
+  a.click();
+}
+
+window.clearAll = function() {
+  if (!confirm('هل أنت متأكد من مسح جميع البيانات؟')) return;
+  records = {};
+  saveRecords();
+  renderAll();
+  showToast('تم مسح جميع البيانات', false);
+}
+
+buildMonthSelect();
+recalcWater();
+loadRecords();
+const lastMonth = ALL_MONTHS[ALL_MONTHS.length - 1];
+document.querySelectorAll('#elec-end-month, #water-end-month').forEach(el => el.textContent = lastMonth);
+</script>
+</body>
+</html>
